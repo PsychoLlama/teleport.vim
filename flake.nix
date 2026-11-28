@@ -17,38 +17,21 @@
       inherit (nixpkgs) lib;
 
       eachSystem = lib.flip lib.mapAttrs (
-        lib.genAttrs (import systems) (system: import nixpkgs { inherit system; })
+        lib.genAttrs (import systems) (system: nixpkgs.legacyPackages.${system})
       );
+
+      package = pkgs: pkgs.callPackage ./package.nix { version = self.shortRev or "dirty"; };
     in
 
     {
+      overlays.default = final: prev: {
+        vimPlugins = prev.vimPlugins.extend (_: _: { teleport-vim = package final; });
+      };
+
       packages = eachSystem (
-        _: pkgs:
-
-        let
-          fs = lib.fileset;
-        in
-
-        rec {
+        _: pkgs: rec {
           default = teleport-vim;
-
-          teleport-vim = pkgs.vimUtils.buildVimPlugin {
-            pname = "teleport.vim";
-            version = self.shortRev or "dirty";
-            src = fs.toSource {
-              root = ./.;
-              fileset = fs.unions [
-                (fs.fileFilter (f: !f.hasExt "vader") ./autoload)
-                ./plugin
-                ./doc
-              ];
-            };
-
-            meta = {
-              homepage = "https://github.com/PsychoLlama/teleport.vim";
-              license = lib.licenses.mit;
-            };
-          };
+          teleport-vim = package pkgs;
         }
       );
 
